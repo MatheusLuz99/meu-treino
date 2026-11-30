@@ -154,7 +154,7 @@ function ask(msg,o,cb){var m=document.getElementById("modal"),i=document.getElem
 function showEntry(){document.getElementById("app").hidden=true;document.getElementById("entry").hidden=false;var el=document.getElementById("plist");el.innerHTML="";Object.keys(S.profiles).forEach(function(n){var b=document.createElement("button");b.className="pc";b.textContent=n;var a=document.createElement("span");a.textContent="›";b.appendChild(a);b.onclick=function(){sw(n)};el.appendChild(b)})}
 document.getElementById("back").onclick=showEntry;
 document.getElementById("edit").onclick=function(){ask("Nome da pessoa:",{input:true,value:S.cur,ok:"Salvar"},function(v){v=(v||"").trim();if(v&&v!==S.cur&&!S.profiles[v]){var np={};Object.keys(S.profiles).forEach(function(n){np[n===S.cur?v:n]=S.profiles[n]});S.profiles=np;S.cur=v;save();render()}})};S.img=S.img||{};for(var q in PRE){if(!(q in S.img))S.img[q]=PRE[q]}render();showEntry();
-if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+if('serviceWorker' in navigator){var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!window.__r){window.__r=1;location.reload()}});addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(r){r.update()}).catch(function(){})})}
 </script>
 </body>
 </html>
