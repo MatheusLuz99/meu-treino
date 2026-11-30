@@ -20,6 +20,16 @@ h1{font-size:34px;margin:6px 0 2px;font-weight:700;letter-spacing:.2px}
 .profiles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .pf{padding:7px 16px;border:2px solid var(--line);background:transparent;color:var(--mute);border-radius:20px;font:inherit;font-weight:600;cursor:pointer}
 .pf[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:var(--ic)}
+[hidden]{display:none!important}
+.bar{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.pc{display:flex;align-items:center;justify-content:space-between;width:100%;padding:20px;margin-bottom:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;font:inherit;font-size:26px;font-weight:700;cursor:pointer}
+.pc span{color:var(--acc);font-size:30px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.mb{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:380px}
+.mb p{margin:0 0 14px;font-size:21px;line-height:1.2}
+.mb input{width:100%;padding:10px;margin-bottom:14px;border:1.5px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-size:20px}
+.mr{display:flex;gap:10px;justify-content:flex-end}
+.btn.danger{background:#d64545}
 .tabs{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto}
 .tab{flex:1;min-width:84px;padding:10px 0;border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
 .tab[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -55,9 +65,15 @@ h1{font-size:34px;margin:6px 0 2px;font-weight:700;letter-spacing:.2px}
 </style>
 </head>
 <body>
-<h1>Meu treino</h1>
+<div id="entry">
+<h1>Quem vai treinar?</h1>
+<p class="sub">Escolha seu perfil para abrir o treino</p>
+<div id="plist"></div>
+</div>
+<div id="app" hidden>
+<div class="bar"><button class="pf" id="back">‹ Trocar pessoa</button><button class="pf" id="edit" aria-label="Renomear perfil">✎ Renomear</button></div>
+<h1 id="who">Meu treino</h1>
 <p class="sub" id="sub"></p>
-<div class="profiles" id="profiles"></div>
 <div class="tabs" id="tabs" role="tablist"></div>
 <div id="list"></div>
 <details class="add">
@@ -74,6 +90,8 @@ h1{font-size:34px;margin:6px 0 2px;font-weight:700;letter-spacing:.2px}
   </div>
 </details>
 <div class="foot"><button class="btn ghost" id="clr">Limpar pesos do treino</button></div>
+</div>
+<div id="modal" hidden><div class="mb"><p id="mt"></p><input id="mi" hidden><div class="mr"><button class="btn ghost" id="mc">Cancelar</button><button class="btn" id="mok">OK</button></div></div></div>
 
 <script>
 var ICONS={
@@ -102,14 +120,14 @@ function names(){return Object.keys(S.plans)}
 function tabs(){var el=document.getElementById("tabs");el.innerHTML="";
  names().forEach(function(k,i){var b=document.createElement("button");b.className="tab";b.setAttribute("role","tab");
   b.setAttribute("aria-selected",i===cur);b.textContent=k.split(" · ")[0];b.onclick=function(){cur=i;render()};el.appendChild(b)})}
-function render(){profs();tabs();var k=names()[cur],L=S.plans[k],list=document.getElementById("list");
+function render(){document.getElementById("who").textContent=S.cur;tabs();var k=names()[cur],L=S.plans[k],list=document.getElementById("list");
  document.getElementById("sub").textContent=k.split(" · ")[1]+" — "+INFO[k];list.innerHTML="";
  if(!L.length){list.innerHTML='<div class="empty">Nenhum exercício. Adicione o primeiro abaixo.</div>'}
  L.forEach(function(e,i){var c=document.createElement("div");c.className="ex";
   c.innerHTML='<div class="top"><label class="ico" aria-label="Trocar imagem"><input type="file" accept="image/*" class="fi">'+(imgOf(k,e.n)?'<img alt="" src="'+imgOf(k,e.n)+'">':'<svg viewBox="0 0 24 24">'+ICONS[e.t]+'</svg>')+'</label><div class="nm">'+(e.g?'<em class="g">'+e.g+'</em>':'')+'<b></b><span>'+e.s+' séries'+(e.r?' · '+e.r+' reps':'')+(e.d?' · '+e.d:'')+'</span></div><button class="del" aria-label="Remover">×</button></div><div class="sets"></div>';
   c.querySelector("b").textContent=e.n;var iid=k+"|"+e.n;c.querySelector(".fi").onchange=function(){handle(iid,this.files[0])};
   if(imgOf(k,e.n)){var rm=document.createElement("button");rm.className="rm";rm.textContent="remover imagem";rm.onclick=function(){S.img[iid]=null;save();render()};c.querySelector(".nm").appendChild(rm)}
-  c.querySelector(".del").onclick=function(){L.splice(i,1);save();render()};
+  c.querySelector(".del").onclick=function(){ask("Excluir “"+e.n+"” deste treino?",{ok:"Excluir",danger:true},function(){L.splice(i,1);save();render()})};
   var box=c.querySelector(".sets");
   for(var j=0;j<e.s;j++){(function(j){var id=k+"|"+e.n+"|"+j,d=document.createElement("div");d.className="set";
    d.innerHTML='<label>Série '+(j+1)+'</label><div><input class="kg" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"><small>kg</small></div><div><input class="rp" type="number" inputmode="numeric" min="0" placeholder="'+(e.r||'0')+'"><small>reps</small></div>';
@@ -120,7 +138,7 @@ function handle(id,file){if(!file)return;var rd=new FileReader();rd.onload=funct
 document.getElementById("addb").onclick=function(){var n=document.getElementById("n").value.trim();if(!n)return;
  S.plans[names()[cur]].push({n:n,t:document.getElementById("t").value,s:Math.max(1,Math.min(10,+document.getElementById("s").value||3)),r:document.getElementById("r").value.trim()});
  document.getElementById("n").value="";save();render()};
-document.getElementById("clr").onclick=function(){var k=names()[cur];
+document.getElementById("clr").onclick=function(){ask("Apagar todos os pesos e reps deste dia?",{ok:"Apagar",danger:true},clrW)};function clrW(){var k=names()[cur];
  Object.keys(S.w).forEach(function(x){if(x.indexOf(k+"|")===0)delete S.w[x]});Object.keys(S.rp).forEach(function(x){if(x.indexOf(k+"|")===0)delete S.rp[x]});save();render()};
 load();S.rp=S.rp||{};if(!S.v4){S.plans={};for(var k4 in DEF)S.plans[k4]=DEF[k4].map(function(e){return{n:e[0],t:e[1],s:e[2],r:e[3],d:e[4],g:e[5]}});S.v4=1;save()}if(!S.v5){var P5=S.plans["Sex · Inferior B"];if(P5)P5.forEach(function(e){if(e.n==="Afundo ou passada (halteres)"){e.n="Cadeira abdutora";e.t="cable";e.r="10-12"}});S.v5=1;save()}if(!S.v6){S.plans={};for(var k6 in DEF)S.plans[k6]=DEF[k6].map(function(e){return{n:e[0],t:e[1],s:e[2],r:e[3],d:e[4],g:e[5]}});S.v6=1;save()}
 if(!S.profiles){S.profiles={"Matheus":{plans:S.plans,w:S.w,rp:S.rp}};S.cur="Matheus"}
@@ -131,8 +149,11 @@ if(!S.g3){var NL=S.profiles["Nelci"];if(NL){NL.plans={};for(var k9 in DEF2)NL.pl
 (function(){var P=S.profiles[S.cur]||S.profiles["Matheus"];S.plans=P.plans;S.w=P.w;S.rp=P.rp;save()})();
 var NAMEIMG={};for(var q2 in PRE){NAMEIMG[q2.split("|")[1]]=PRE[q2]}
 function imgOf(id,n){var v=S.img&&S.img[id+"|"+n];if(v)return v;if(v===null)return null;return NAMEIMG[n]||null}
-function sw(n){S.cur=n;var P=S.profiles[n];S.plans=P.plans;S.w=P.w;S.rp=P.rp;cur=0;save();render()}
-function profs(){var el=document.getElementById("profiles");el.innerHTML="";Object.keys(S.profiles).forEach(function(n){var b=document.createElement("button");b.className="pf";b.setAttribute("aria-pressed",n===S.cur);b.textContent=n;b.onclick=function(){sw(n)};el.appendChild(b)});var r=document.createElement("button");r.className="pf";r.textContent="✎";r.setAttribute("aria-label","Renomear perfil");r.onclick=function(){var v;try{v=prompt("Novo nome do perfil:",S.cur)}catch(x){}v=v&&v.trim();if(v&&!S.profiles[v]){S.profiles[v]=S.profiles[S.cur];delete S.profiles[S.cur];S.cur=v;save();render()}};el.appendChild(r)}S.img=S.img||{};for(var q in PRE){if(!(q in S.img))S.img[q]=PRE[q]}render();
+function sw(n){S.cur=n;var P=S.profiles[n];S.plans=P.plans;S.w=P.w;S.rp=P.rp;cur=0;save();render();document.getElementById("entry").hidden=true;document.getElementById("app").hidden=false;window.scrollTo(0,0)}
+function ask(msg,o,cb){var m=document.getElementById("modal"),i=document.getElementById("mi"),ok=document.getElementById("mok");document.getElementById("mt").textContent=msg;i.hidden=!o.input;if(o.input)i.value=o.value||"";ok.textContent=o.ok||"OK";ok.className="btn"+(o.danger?" danger":"");m.hidden=false;if(o.input)i.focus();document.getElementById("mc").onclick=function(){m.hidden=true};ok.onclick=function(){var v=i.value;m.hidden=true;cb(v)}}
+function showEntry(){document.getElementById("app").hidden=true;document.getElementById("entry").hidden=false;var el=document.getElementById("plist");el.innerHTML="";Object.keys(S.profiles).forEach(function(n){var b=document.createElement("button");b.className="pc";b.textContent=n;var a=document.createElement("span");a.textContent="›";b.appendChild(a);b.onclick=function(){sw(n)};el.appendChild(b)})}
+document.getElementById("back").onclick=showEntry;
+document.getElementById("edit").onclick=function(){ask("Nome da pessoa:",{input:true,value:S.cur,ok:"Salvar"},function(v){v=(v||"").trim();if(v&&v!==S.cur&&!S.profiles[v]){var np={};Object.keys(S.profiles).forEach(function(n){np[n===S.cur?v:n]=S.profiles[n]});S.profiles=np;S.cur=v;save();render()}})};S.img=S.img||{};for(var q in PRE){if(!(q in S.img))S.img[q]=PRE[q]}render();showEntry();
 if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 </script>
 </body>
